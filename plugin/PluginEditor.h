@@ -133,6 +133,7 @@ private:
     void showPage(int i);
     void stepPreset(int d);
     void savePreset();
+    void finishSave(int result);
     void updatePresetLabel();
 
     NacreProcessor& proc;

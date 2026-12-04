@@ -271,6 +271,10 @@ void Engine::arpTick() {
         return;
     }
     if (!arpWasOn) { arpWasOn = true; for (auto& v : voices) if (v.active) releaseVoice(v); }
+    if (hostPlaying != arpHostPlaying) {   // the beat source switches timelines: restart the grid on the new one
+        arpHostPlaying = hostPlaying;
+        if (arpRunning) arpStop();
+    }
     const double beat = hostPlaying ? ppq : freeBeat;
     const int div = (int) params[arpDiv];
     const double L = divBeats(div);

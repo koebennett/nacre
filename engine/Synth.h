@@ -131,7 +131,7 @@ private:
     void killEverything();
 
     double sr = 44100, bpm = 120, ppq = 0;
-    bool hostPlaying = false;
+    bool hostPlaying = false, arpHostPlaying = false;
     int os = 2, maxBlock = 512;
     float vsr = 88200;                       // voice (oversampled) rate
     float sp[kNumParams];                    // smoothed parameters

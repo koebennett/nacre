@@ -1,5 +1,8 @@
 # Nacre
 
+**Version 1.1** adds **Nacre Tune**, a vocal pitch-correction plug-in (see below), a Windows installer, the JUCE
+8.0.17 security update, and fixes from a full code review (see *Changes in 1.1*).
+
 A wavetable synthesizer plug-in (VST3, plus AU and Standalone on macOS) with 422
 level-matched factory sounds, 43 wavetables, 42 effect-rack presets, and a light/dark
 interface designed after Apple's system apps.
@@ -27,6 +30,34 @@ The *Effect presets* menu swaps just the rack, so any sound can go into any spac
 **Sounds**: 422 presets across 16 categories: Pads, Atmospheres, Keys, Bass, Leads, Plucks, Bells & Mallets,
 Strings, Brass & Winds, Organs, Choirs & Vox, Arps & Sequences, Chords & Stabs, Drones, FX & Risers, Percussion.
 Browser with search, categories, favourites and your own presets.
+
+## Nacre Tune
+
+A real-time pitch corrector for vocals and other monophonic sources (VST3 effect; AU and Standalone on macOS).
+
+![Nacre Tune](docs/screenshot-tune.png)
+
+- **Key and scale**: 12 scales (major, minor, harmonic/melodic minor, pentatonics, blues, modes, chromatic) or a
+  custom set: click the keys on the on-screen octave to switch notes on or off.
+- **Retune Speed** (0-400 ms): 0 gives the hard, stepped "robot" effect; 20-60 ms is a tight modern vocal; above
+  100 ms only slow drift is corrected.
+- **Humanize**: long, held notes are corrected more slowly than short ones, so sustained notes keep their life.
+- **Flex-Tune**: only notes sung close to their target are corrected; scoops, bends and deliberate slides are left alone.
+- **Transpose** (+/-12 semitones), **Mix** (blend with the dry voice for doubling/harmony), **Output** level, and an
+  **A4 reference** (415-466 Hz) for bands that don't tune to 440.
+- **MIDI notes**: switch it on and Nacre Tune tunes to the notes you play instead of the scale. In FL Studio, set the
+  plug-in's MIDI input port in its wrapper settings and send a MIDI Out channel to the same port.
+- Formant-preserving (pitch-synchronous overlap-add), so shifted voices keep their character instead of sounding chipmunked.
+- Live display: a scrolling piano roll of what was sung (amber) and what came out (the bright trace), the target note
+  and how many cents off it you are.
+- 7 factory presets (Hard Tune, Modern Pop, Natural Vocal, Gentle Polish, Octave Down, ...) exposed as host programs.
+- Fixed latency of about 40 ms, reported to the host so FL Studio's delay compensation lines it up during playback.
+  When monitoring a live singer through it, expect that delay; record dry and correct afterwards if it bothers you.
+
+Measured by the Nacre Tune test suite (`nacre_tune_test`): corrections land within 0.1 cents of the target at 22.05-96 kHz
+for voices from 82 Hz to 880 Hz; a sliding voice stays on the semitone grid in 97% of frames; level changes by less than
+0.1 dB; output is identical at any block size; silence, noise, NaN and infinity in the input are handled; about 1% of one
+CPU core.
 
 ## Details that matter in a session
 
@@ -71,7 +102,7 @@ Pick whichever is easier.
 2. Open the **Actions** tab. The *Build Nacre* workflow runs automatically (about 10 minutes).
    It builds Windows and macOS versions, runs the engine tests, and validates the VST3 with
    [pluginval](https://github.com/Tracktion/pluginval) at its strictest level.
-3. Download the **Nacre-Windows** artifact, unzip it, right-click `install-windows.ps1` > *Run with PowerShell*.
+3. Download the **Nacre-Windows** artifact, unzip it and run `Nacre-1.1.0-Windows-Setup.exe` (or right-click `install-windows.ps1` > *Run with PowerShell*). Tagged versions (`v1.1.0`, ...) also publish the installer as a GitHub Release.
 
 ### Option B: build it on your Windows PC
 
@@ -82,14 +113,16 @@ Pick whichever is easier.
    cmake -B build -G "Visual Studio 17 2022" -A x64
    cmake --build build --config Release --parallel
    ```
-   CMake downloads JUCE 8.0.15 automatically the first time.
-3. Copy `build\Nacre_artefacts\Release\VST3\Nacre.vst3` to `C:\Program Files\Common Files\VST3\`
+   CMake downloads JUCE 8.0.17-security automatically the first time.
+3. Copy `build\Nacre_artefacts\Release\VST3\Nacre.vst3` and `build\tune\NacreTune_artefacts\Release\VST3\Nacre Tune.vst3`
+   to `C:\Program Files\Common Files\VST3\`
    (or configure with `-DNACRE_COPY_AFTER_BUILD=ON` to have it copied for you; that needs an administrator prompt).
 
 ### Load it in FL Studio
 
 *Options > Manage plugins*, make sure the VST3 folder is listed, click **Find installed plugins**, tick the star next
-to Nacre, then add it from the Channel Rack (+) like any instrument. The standalone `Nacre.exe` also works without a DAW.
+to Nacre, then add it from the Channel Rack (+) like any instrument. Nacre Tune is an effect: add it to the vocal's
+mixer track (an empty slot > *More plugins* > Nacre Tune), then pick the key and scale of the song. The standalone `Nacre.exe` also works without a DAW.
 
 ### If Nacre doesn't show up or won't load
 
@@ -115,6 +148,19 @@ in 2018, so a VST2 build can't be distributed legally unless you already hold a 
 - **Controls:** drag up/down, hold **Shift** for fine control, **double-click** to reset, hover to read the exact value.
 - **Save:** Ctrl/Cmd+S or *Save*. User presets are text files in `Documents/Nacre/Presets` and appear under *User*.
 - **Undo/redo:** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
+
+## Changes in 1.1
+
+- New: Nacre Tune; Windows installer (`Nacre-<version>-Windows-Setup.exe`) that installs either or both plug-ins.
+- JUCE 8.0.15 > 8.0.17-security.
+- Fixed: a possible host crash when the plug-in window was closed while the *Save Sound* dialog was open.
+- Fixed: the undo history grew without limit while host automation played; it is now closed into a step every second.
+- Fixed: with the arpeggiator latched, starting the transport mid-song fired every missed step at once (a burst of notes),
+  and stopping it could leave a note hanging. The arp now restarts its grid when the transport starts or stops
+  (covered by a new engine test).
+- Fixed: a preset load could play one block of half-changed settings before its fade began.
+- Fixed: FL Studio's program list now follows sounds chosen in Nacre's own browser.
+- Fixed: favourites set in one Nacre instance were lost when another instance changed its favourites.
 
 ## For developers
 

@@ -190,6 +190,22 @@ static int runTests() {
         }
         CHECK(onsets >= 14 && onsets <= 17, "arp 1/16 at 120 BPM: " + std::to_string(onsets) + " steps in 2 s (16 expected)");
     }
+    {   // arpeggiator keeps its pace when the transport starts mid-song: the beat jumps from free-running to bar 33,
+        // which must restart the grid rather than fire every missed step at once
+        Engine e; e.prepare(48000, 64); e.params[arpOn] = 1; e.params[arpDiv] = 14; e.params[env1R] = 0.05f; e.params[env1A] = 0.001f; e.reset();
+        const int block = 64; const size_t N = 48000;
+        std::vector<float> L(N, 0.0f), R(N, 0.0f);
+        e.noteOn(60, 0.8f); e.noteOn(64, 0.8f); e.noteOn(67, 0.8f);
+        double ppq = 128.0; int most = 0;
+        for (size_t pos = 0; pos < N; pos += block) {
+            const bool playing = pos >= N / 2;
+            e.setTransport(playing, 120.0, ppq);
+            if (playing) ppq += (double) block / 48000.0 * 2.0;
+            e.process(L.data() + pos, R.data() + pos, block);
+            if (playing && pos < N / 2 + 4800) most = std::max(most, e.uiVoices.load());
+        }
+        CHECK(most <= 4, "arp when the transport starts at bar 33: at most " + std::to_string(most) + " voices (no burst of missed steps)");
+    }
     {   // sustain pedal holds notes and releases them when lifted
         Engine e; e.prepare(48000, 256); e.params[env1R] = 0.05f; e.reset();
         std::vector<float> L(48000), R(48000);

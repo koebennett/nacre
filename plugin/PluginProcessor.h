@@ -4,7 +4,7 @@
 #include "Preset.h"
 #include "PresetManager.h"
 
-class NacreProcessor : public juce::AudioProcessor {
+class NacreProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
     NacreProcessor();
     ~NacreProcessor() override = default;
@@ -62,6 +62,10 @@ private:
     std::atomic<bool> presetJustLoaded { false };
     bool waitingForReset = false;
     int currentProgram = 0;
+
+    // Host automation also lands in the undo history; closing the open step every second keeps that
+    // history bounded (old steps are trimmed whole) without splitting a drag the user is making.
+    void timerCallback() override { if (!juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) undo.beginNewTransaction(); }
 
     JUCE_DECLARE_WEAK_REFERENCEABLE(NacreProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NacreProcessor)

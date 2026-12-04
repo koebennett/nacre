@@ -2,6 +2,8 @@ name: Build Nacre
 
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -31,39 +33,78 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel 4
 
-      - name: Engine tests
+      - name: Engine tests (Nacre and Nacre Tune)
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Validate VST3 with pluginval (strictness 10)
+      - name: Validate both VST3s with pluginval (strictness 10)
         shell: bash
         run: |
           curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}"
           unzip -q -o pv.zip
-          VST3=$(find build -type d -name "Nacre.vst3" | head -1)
           if [ "${{ runner.os }}" = "Windows" ]; then PV=./pluginval.exe; else PV=./pluginval.app/Contents/MacOS/pluginval; fi
-          "$PV" --strictness-level 10 --skip-gui-tests --timeout-ms 600000 --validate "$VST3"
+          for NAME in "Nacre" "Nacre Tune"; do
+            VST3=$(find build -type d -name "$NAME.vst3" -path "*VST3*" | head -1)
+            echo "=== $VST3"
+            "$PV" --strictness-level 10 --skip-gui-tests --timeout-ms 600000 --validate "$VST3"
+          done
 
       - name: Package
         shell: bash
         run: |
           mkdir -p dist
-          VST3=$(find build -type d -name "Nacre.vst3" | head -1)
-          cp -R "$VST3" dist/
+          for NAME in "Nacre" "Nacre Tune"; do
+            cp -R "$(find build -type d -name "$NAME.vst3" -path "*VST3*" | head -1)" dist/
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              cp "$(find build -name "$NAME.exe" | head -1)" dist/ || true
+            else
+              cp -R "$(find build -type d -name "$NAME.component" | head -1)" dist/ || true
+              cp -R "$(find build -type d -name "$NAME.app" | head -1)" dist/ || true
+            fi
+          done
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "$(find build -name 'Nacre.exe' | head -1)" dist/ || true
             cp tools/install-windows.ps1 dist/
           else
-            cp -R "$(find build -type d -name 'Nacre.component' | head -1)" dist/ || true
-            cp -R "$(find build -type d -name 'Nacre.app' | head -1)" dist/ || true
-          fi
-          if [ "${{ runner.os }}" = "macOS" ]; then
             for b in dist/*.vst3 dist/*.component dist/*.app; do [ -e "$b" ] && codesign --force --deep -s - "$b"; done
             cp tools/install-mac.command dist/ && chmod +x dist/install-mac.command
           fi
           cp README.md dist/
           cp plugin/fonts/OFL.txt dist/FONT-LICENSE.txt
 
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(Nacre VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" tools\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Nacre-${{ matrix.name }}
           path: dist
+
+  release:
+    name: Publish release
+    needs: build
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Zip each platform
+        run: |
+          cd artifacts
+          for d in */; do (cd "$d" && zip -qr "../${d%/}.zip" .); done
+          ls -la
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/*.zip
+            artifacts/Nacre-Windows/*Setup.exe
+          fail_on_unmatched_files: false
+          generate_release_notes: true

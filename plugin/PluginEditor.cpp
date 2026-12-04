@@ -297,7 +297,15 @@ void Content::savePreset() {
     saveDialog->addTextEditor("name", proc.currentPresetCategory == "User" ? proc.currentPresetName : proc.currentPresetName + " (Edit)", "Name");
     saveDialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
     saveDialog->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-    saveDialog->enterModalState(true, juce::ModalCallbackFunction::create([this](int result) {
+    saveDialog->enterModalState(true, juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<Content>(this)](int result) {
+        auto* self = safe.getComponent();
+        if (self == nullptr) return;   // the editor was closed while the dialog was open
+        self->finishSave(result);
+    }), false);
+}
+
+void Content::finishSave(int result) {
+    {
         if (result == 1 && saveDialog) {
             auto name = saveDialog->getTextEditorContents("name").trim();
             if (name.isNotEmpty()) {
@@ -309,7 +317,7 @@ void Content::savePreset() {
             }
         }
         saveDialog.reset();
-    }), false);
+    }
 }
 
 void Content::timerCallback() {

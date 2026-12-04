@@ -60,6 +60,10 @@ nacre::Preset PresetManager::load(const Entry& e) const {
 bool PresetManager::isFavourite(const Entry& e) const { return favourites.contains(key(e)); }
 
 void PresetManager::toggleFavourite(const Entry& e) {
+    props->reload();   // another Nacre instance may have changed the list since we read it
+    favourites.clear();
+    favourites.addTokens(props->getValue("favourites"), "\n", "");
+    favourites.removeEmptyStrings();
     if (isFavourite(e)) favourites.removeString(key(e)); else favourites.add(key(e));
     props->setValue("favourites", favourites.joinIntoString("\n"));
     props->saveIfNeeded();

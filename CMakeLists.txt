@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Nacre VERSION 1.0.0 LANGUAGES C CXX)
+project(Nacre VERSION 1.1.0 LANGUAGES C CXX)
 
 # A synth must be built optimised: an unoptimised build makes the plug-in far too slow to load in a host.
 if(CMAKE_CONFIGURATION_TYPES)
@@ -15,13 +15,13 @@ if(MSVC)
 endif()
 
 # ---------------------------------------------------------------- JUCE
-# Point NACRE_JUCE_DIR at a local JUCE checkout, or let CMake download JUCE 8.0.15.
+# Point NACRE_JUCE_DIR at a local JUCE checkout, or let CMake download JUCE 8.0.17-security.
 set(NACRE_JUCE_DIR "" CACHE PATH "Path to a JUCE checkout (optional)")
 if(NACRE_JUCE_DIR)
     add_subdirectory(${NACRE_JUCE_DIR} juce EXCLUDE_FROM_ALL)
 else()
     include(FetchContent)
-    FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.15 GIT_SHALLOW TRUE)
+    FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.17-security GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
 endif()
 
@@ -107,3 +107,6 @@ add_executable(nacre_render tools/nacre_render.cpp engine/Synth.cpp engine/Wavet
 target_include_directories(nacre_render PRIVATE engine)
 enable_testing()
 add_test(NAME engine_tests COMMAND nacre_render test)
+
+# ---------------------------------------------------------------- Nacre Tune (pitch correction)
+add_subdirectory(tune)

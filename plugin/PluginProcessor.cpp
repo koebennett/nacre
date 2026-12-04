@@ -58,6 +58,7 @@ NacreProcessor::NacreProcessor()
     try {
         if (!presets.all().empty()) { applyPreset(presets.load(presets.all().front()), false); undo.clearUndoHistory(); }
     } catch (const std::exception& e) { nacre_diag::log(juce::String("initial preset FAILED: ") + e.what()); }
+    startTimer(1000);
     nacre_diag::log("processor: ready (" + juce::String((int) presets.all().size()) + " presets)");
 }
 
@@ -141,6 +142,7 @@ void NacreProcessor::applyPreset(const Preset& p, bool undoable) {
     // message thread); only the undo transaction and the editor callback need the message thread.
     const bool onMessageThread = juce::MessageManager::existsAndIsCurrentThread();
     if (undoable && onMessageThread) undo.beginNewTransaction("Load " + juce::String(p.name));
+    presetJustLoaded = true;   // start the fade before the audio thread can see a half-loaded sound
     for (int i = 0; i < kNumParams; ++i) {
         auto* prm = params[(size_t) i];
         const float norm = prm->convertTo0to1(p.values[i]);
@@ -151,6 +153,12 @@ void NacreProcessor::applyPreset(const Preset& p, bool undoable) {
     auto finish = [safe, name = juce::String(p.name), cat = juce::String(p.category)] {
         if (auto* self = safe.get()) {
             self->currentPresetName = name; self->currentPresetCategory = cat;
+            int n = 0; const FactoryPreset* f = factoryPresets(n);
+            for (int i = 0; i < n; ++i)
+                if (name == f[i].name && cat == f[i].category) {
+                    if (i != self->currentProgram) { self->currentProgram = i; self->updateHostDisplay(ChangeDetails().withProgramChanged(true)); }
+                    break;
+                }
             if (self->onPresetChanged) self->onPresetChanged();
         }
     };
