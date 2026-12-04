@@ -64,3 +64,10 @@ target_link_libraries(NacreTune
 add_executable(nacre_tune_test tools/tune_test.cpp engine/PitchDetector.cpp engine/TuneEngine.cpp)
 target_include_directories(nacre_tune_test PRIVATE engine)
 add_test(NAME tune_engine_tests COMMAND nacre_tune_test)
+
+# Processor tests (JUCE): dry path, bypass timing, presets, state
+add_executable(nacre_tune_processor_test tools/processor_test.cpp)
+target_include_directories(nacre_tune_processor_test PRIVATE $<TARGET_PROPERTY:NacreTune,INCLUDE_DIRECTORIES>)
+target_compile_definitions(nacre_tune_processor_test PRIVATE $<TARGET_PROPERTY:NacreTune,COMPILE_DEFINITIONS>)
+target_link_libraries(nacre_tune_processor_test PRIVATE NacreTune)
+add_test(NAME tune_processor_tests COMMAND nacre_tune_processor_test)
